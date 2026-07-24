@@ -21,6 +21,7 @@ type Template = {
   name: string;
   description: string;
   color: string;
+  defaultPhone: string;
   draw: (
     ctx: CanvasRenderingContext2D,
     data: CardData,
@@ -29,14 +30,14 @@ type Template = {
 };
 
 const initialData: CardData = {
-  name: "문종민",
-  position: "과장",
-  team: "계약관리팀",
-  mobile: "010-7935-5949",
+  name: "박해경",
+  position: "팀장",
+  team: "영업팀",
+  mobile: "010-1234-1234",
   phone: "1600-8723",
-  fax: "02-6280-0039",
-  email: "jm.moon@carvillage.kr",
-  registration: "10-00012380",
+  fax: "02-1234-1234",
+  email: "hy.park@carvillage.kr",
+  registration: "10-12345678",
   company: "(주) 시현신차장기렌터카",
   address: "경기도 부천시 원미구 상일로 126, 908호 (상동, 뉴법조타운)",
 };
@@ -130,6 +131,7 @@ const templates: Template[] = [
     name: "카빌리지 오렌지",
     description: "기본형 · 오렌지",
     color: "#f36f00",
+    defaultPhone: "1600-8723",
     draw: (ctx, data, color) => drawBase(ctx, data, color),
   },
   {
@@ -137,6 +139,7 @@ const templates: Template[] = [
     name: "카빌리지 블루",
     description: "기본형 · 블루",
     color: "#2d65e8",
+    defaultPhone: "1600-8723",
     draw: (ctx, data, color) => drawBase(ctx, data, color),
   },
   {
@@ -144,6 +147,7 @@ const templates: Template[] = [
     name: "CJ 온스타일",
     description: "제휴형 · 오렌지",
     color: "#f36f00",
+    defaultPhone: "1600-8723",
     draw: (ctx, data, color) => drawBase(ctx, data, color),
   },
   {
@@ -151,6 +155,7 @@ const templates: Template[] = [
     name: "롯데렌터카 My car",
     description: "세일즈 파트너",
     color: "#111111",
+    defaultPhone: "1600-4292",
     draw: (ctx, data) => {
       ctx.fillStyle = "#fff";
       ctx.fillRect(55, 395, 1500, 455);
@@ -178,6 +183,7 @@ const templates: Template[] = [
     name: "KB캐피탈",
     description: "다이렉트 렌터카",
     color: "#ffb800",
+    defaultPhone: "1600-6196",
     draw: (ctx, data) => {
       ctx.fillStyle = "#fff";
       ctx.fillRect(210, 365, 1320, 435);
@@ -210,6 +216,7 @@ const templates: Template[] = [
     name: "카메이트",
     description: "KT알파 쇼핑",
     color: "#2fc7ad",
+    defaultPhone: "1600-6072",
     draw: (ctx, data, color) => {
       ctx.fillStyle = "#fff";
       ctx.fillRect(65, 305, 1440, 430);
@@ -237,6 +244,7 @@ const templates: Template[] = [
     name: "차맵",
     description: "장기렌트 가격비교",
     color: "#cf171d",
+    defaultPhone: "1670-8856",
     draw: (ctx, data, color) => drawBase(ctx, data, color),
   },
   {
@@ -244,6 +252,7 @@ const templates: Template[] = [
     name: "신세계 라이브쇼핑",
     description: "차맵 제휴형",
     color: "#cf171d",
+    defaultPhone: "1670-8856",
     draw: (ctx, data, color) => drawBase(ctx, data, color),
   },
   {
@@ -251,6 +260,7 @@ const templates: Template[] = [
     name: "하나캐피탈",
     description: "하나금융 제휴형",
     color: "#009b82",
+    defaultPhone: "",
     draw: (ctx, data) => {
       ctx.fillStyle = "#fff";
       ctx.fillRect(1040, 45, 515, 260);
@@ -341,19 +351,19 @@ export default function Home() {
   const selected = templates.find((item) => item.id === templateId) ?? templates[0];
 
   useEffect(() => {
-    const stored = window.localStorage.getItem("namecard-data");
+    const stored = window.localStorage.getItem("namecard-data-v2");
     if (stored) {
       try {
         const restored = { ...initialData, ...JSON.parse(stored) };
         queueMicrotask(() => setData(restored));
       } catch {
-        window.localStorage.removeItem("namecard-data");
+        window.localStorage.removeItem("namecard-data-v2");
       }
     }
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem("namecard-data", JSON.stringify(data));
+    window.localStorage.setItem("namecard-data-v2", JSON.stringify(data));
   }, [data]);
 
   const update = (key: keyof CardData, value: string) => {
@@ -361,8 +371,14 @@ export default function Home() {
   };
 
   const reset = () => {
-    setData(initialData);
-    setTemplateId("001");
+    const firstTemplate = templates[0];
+    setData({ ...initialData, phone: firstTemplate.defaultPhone });
+    setTemplateId(firstTemplate.id);
+  };
+
+  const selectTemplate = (template: Template) => {
+    setTemplateId(template.id);
+    setData((current) => ({ ...current, phone: template.defaultPhone }));
   };
 
   return (
@@ -472,7 +488,7 @@ export default function Home() {
               className={`template-card ${
                 template.id === templateId ? "selected" : ""
               }`}
-              onClick={() => setTemplateId(template.id)}
+              onClick={() => selectTemplate(template)}
               aria-pressed={template.id === templateId}
             >
               <span className="thumb">
