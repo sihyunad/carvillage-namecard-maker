@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import NextImage from "next/image";
 
 type CardData = {
   name: string;
@@ -492,7 +492,7 @@ export default function Home() {
               aria-pressed={template.id === templateId}
             >
               <span className="thumb">
-                <Image
+                <NextImage
                   src={`/templates/${template.id}.png`}
                   alt=""
                   width={1600}
