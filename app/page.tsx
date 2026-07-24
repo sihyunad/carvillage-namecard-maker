@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import NextImage from "next/image";
 
 type CardData = {
   name: string;
@@ -48,7 +47,7 @@ const fields: {
   placeholder: string;
   wide?: boolean;
 }[] = [
-  { key: "name", label: "이름", placeholder: "홍길동" },
+  { key: "name", label: "이름", placeholder: "박해경" },
   { key: "position", label: "직책", placeholder: "과장" },
   { key: "team", label: "부서 / 팀", placeholder: "계약관리팀" },
   { key: "mobile", label: "핸드폰", placeholder: "010-0000-0000" },
@@ -80,7 +79,7 @@ function drawBase(
   options?: { accentBlock?: boolean; companySuffix?: string },
 ) {
   ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 312, 795, 465);
+  ctx.fillRect(0, 312, 1600, 465);
   if (options?.accentBlock !== false) {
     ctx.fillStyle = accent;
     ctx.fillRect(0, 312, 122, 158);
@@ -289,6 +288,23 @@ const templates: Template[] = [
   },
 ];
 
+async function paintCard(
+  canvas: HTMLCanvasElement,
+  data: CardData,
+  template: Template,
+) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  await document.fonts.ready;
+  const image = new window.Image();
+  image.src = `/templates/${template.id}.png`;
+  await image.decode();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, 1600, 900);
+  template.draw(ctx, data, template.color);
+}
+
 function CardCanvas({
   data,
   template,
@@ -301,16 +317,7 @@ function CardCanvas({
   const renderCard = useCallback(async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    await document.fonts.ready;
-    const image = new Image();
-    image.src = `/templates/${template.id}.png`;
-    await image.decode();
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, 0, 0, 1600, 900);
-    template.draw(ctx, data, template.color);
+    await paintCard(canvas, data, template);
   }, [data, template]);
 
   useEffect(() => {
@@ -345,25 +352,54 @@ function CardCanvas({
   );
 }
 
+function TemplateThumbnail({
+  data,
+  template,
+}: {
+  data: CardData;
+  template: Template;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    void paintCard(
+      canvas,
+      { ...data, phone: template.defaultPhone },
+      template,
+    );
+  }, [data, template]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={1600}
+      height={900}
+      aria-label={`${template.name} 디자인 미리보기`}
+    />
+  );
+}
+
 export default function Home() {
   const [data, setData] = useState<CardData>(initialData);
   const [templateId, setTemplateId] = useState("001");
   const selected = templates.find((item) => item.id === templateId) ?? templates[0];
 
   useEffect(() => {
-    const stored = window.localStorage.getItem("namecard-data-v2");
+    const stored = window.localStorage.getItem("namecard-data-v3");
     if (stored) {
       try {
         const restored = { ...initialData, ...JSON.parse(stored) };
         queueMicrotask(() => setData(restored));
       } catch {
-        window.localStorage.removeItem("namecard-data-v2");
+        window.localStorage.removeItem("namecard-data-v3");
       }
     }
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem("namecard-data-v2", JSON.stringify(data));
+    window.localStorage.setItem("namecard-data-v3", JSON.stringify(data));
   }, [data]);
 
   const update = (key: keyof CardData, value: string) => {
@@ -492,14 +528,7 @@ export default function Home() {
               aria-pressed={template.id === templateId}
             >
               <span className="thumb">
-                <NextImage
-                  src={`/templates/${template.id}.png`}
-                  alt=""
-                  width={1600}
-                  height={900}
-                  unoptimized
-                  loading="lazy"
-                />
+                <TemplateThumbnail data={data} template={template} />
                 {template.id === templateId && (
                   <b className="selected-badge">✓ 선택됨</b>
                 )}
