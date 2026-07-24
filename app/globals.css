@@ -313,6 +313,8 @@ h2 {
   color: #fff;
   font-size: 15px;
   font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
   box-shadow: 0 10px 24px rgba(239, 90, 36, 0.22);
   transition: transform 0.15s, background 0.15s;
 }

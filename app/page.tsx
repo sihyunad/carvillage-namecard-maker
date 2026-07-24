@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 
 type CardData = {
   name: string;
@@ -313,7 +319,6 @@ function CardCanvas({
   template: Template;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isSaving, setIsSaving] = useState(false);
 
   const renderCard = useCallback(async () => {
     const canvas = canvasRef.current;
@@ -325,30 +330,14 @@ function CardCanvas({
     renderCard();
   }, [renderCard]);
 
-  const download = async () => {
-    if (isSaving) return;
-    setIsSaving(true);
-    await renderCard();
+  const prepareDownload = (event: ReactMouseEvent<HTMLAnchorElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) {
-      setIsSaving(false);
+      event.preventDefault();
       return;
     }
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        setIsSaving(false);
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.download = `${clean(data.name) || "명함"}_${template.name}.png`;
-      link.href = url;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setIsSaving(false);
-    }, "image/png");
+    event.currentTarget.href = canvas.toDataURL("image/png");
+    event.currentTarget.download = `${clean(data.name) || "명함"}_${template.name}.png`;
   };
 
   return (
@@ -361,15 +350,15 @@ function CardCanvas({
           aria-label={`${template.name} 명함 미리보기`}
         />
       </div>
-      <button
+      <a
         className="download-button"
-        type="button"
-        onClick={download}
-        disabled={isSaving}
+        href="#"
+        download={`${clean(data.name) || "명함"}_${template.name}.png`}
+        onClick={prepareDownload}
       >
         <span aria-hidden="true">↓</span>
-        {isSaving ? "이미지 저장 준비 중…" : "PNG 이미지 저장"}
-      </button>
+        PNG 이미지 저장
+      </a>
     </>
   );
 }
