@@ -85,7 +85,10 @@ function drawBase(
   options?: { accentBlock?: boolean; companySuffix?: string },
 ) {
   ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 312, 1600, 465);
+  // Keep the lower edge of the partner logo visible in the upper-right corner.
+  // The original name only occupies the left side of this narrow transition band.
+  ctx.fillRect(122, 312, 650, 32);
+  ctx.fillRect(0, 344, 1600, 433);
   if (options?.accentBlock !== false) {
     ctx.fillStyle = accent;
     ctx.fillRect(0, 312, 122, 158);
