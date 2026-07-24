@@ -313,6 +313,7 @@ function CardCanvas({
   template: Template;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const renderCard = useCallback(async () => {
     const canvas = canvasRef.current;
@@ -325,13 +326,29 @@ function CardCanvas({
   }, [renderCard]);
 
   const download = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
     await renderCard();
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const link = document.createElement("a");
-    link.download = `${clean(data.name) || "명함"}_${template.name}.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+    if (!canvas) {
+      setIsSaving(false);
+      return;
+    }
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setIsSaving(false);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.download = `${clean(data.name) || "명함"}_${template.name}.png`;
+      link.href = url;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setIsSaving(false);
+    }, "image/png");
   };
 
   return (
@@ -344,9 +361,14 @@ function CardCanvas({
           aria-label={`${template.name} 명함 미리보기`}
         />
       </div>
-      <button className="download-button" type="button" onClick={download}>
+      <button
+        className="download-button"
+        type="button"
+        onClick={download}
+        disabled={isSaving}
+      >
         <span aria-hidden="true">↓</span>
-        PNG 이미지 저장
+        {isSaving ? "이미지 저장 준비 중…" : "PNG 이미지 저장"}
       </button>
     </>
   );
