@@ -21,12 +21,35 @@ type CardData = {
   address: string;
 };
 
+// 010번부터는 제휴사에서 받은 완성 시안(1609x884)을 원본으로 삼는다.
+// 시안에서 로고 영역만 잘라 흰 바탕에 얹고 나머지 글자는 전부 새로 그리므로,
+// 시안에 박혀 있던 이전 담당자 정보가 결과물에 남을 수 없다.
+const SRC_WIDTH = 1609;
+const SRC_HEIGHT = 884;
+const SRC_SCALE = 1600 / SRC_WIDTH;
+const SRC_OFFSET_Y = (900 - SRC_HEIGHT * SRC_SCALE) / 2;
+
+// 시안 좌표 -> 1600x900 캔버스 좌표. mx는 가로 길이 환산에도 그대로 쓴다.
+const mx = (value: number) => value * SRC_SCALE;
+const my = (value: number) => value * SRC_SCALE + SRC_OFFSET_Y;
+
+// 시안에서 잘라낼 로고 영역(시안 좌표계 기준)이다.
+type LogoSpec = {
+  src: string;
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+};
+
 type Template = {
   id: string;
   name: string;
   description: string;
   color: string;
   defaultPhone: string;
+  // 있으면 배경 PNG 대신 흰 바탕에 이 로고를 얹어 명함을 구성한다.
+  logo?: LogoSpec;
   draw: (
     ctx: CanvasRenderingContext2D,
     data: CardData,
@@ -131,6 +154,86 @@ function drawContact(
   ctx.fillText(label, x, y);
   ctx.fillStyle = "#080808";
   ctx.fillText(clean(value), x + 50, y);
+}
+
+// 010번대 명함의 연락처는 라벨과 값의 크기가 서로 달라 별도 헬퍼를 쓴다.
+function drawLogoContact(
+  ctx: CanvasRenderingContext2D,
+  label: string,
+  value: string,
+  x: number,
+  y: number,
+  color: string,
+) {
+  ctx.textAlign = "left";
+  ctx.fillStyle = color;
+  ctx.font = font(43);
+  ctx.fillText(label, x, y);
+  ctx.fillStyle = "#000000";
+  ctx.font = font(41);
+  ctx.fillText(clean(value), x + mx(50), y);
+}
+
+// 010번대 공통 레이아웃. 좌표와 글자 크기는 제휴사 시안을 픽셀 단위로 실측한 값이다.
+// blockShift는 우측 직책/이름 묶음의 세로 위치 차이(시안 좌표 기준)를 보정한다.
+// 로고가 높은 메리츠 시안은 이 묶음이 농협보다 121px 위에 있다.
+function drawLogoCard(
+  ctx: CanvasRenderingContext2D,
+  data: CardData,
+  accent: string,
+  blockShift: number,
+) {
+  const right = mx(1495);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = accent;
+  ctx.font = font(33, 700);
+  ctx.fillText(
+    [clean(data.position), clean(data.team)].filter(Boolean).join(" / "),
+    right,
+    my(289.8 + blockShift),
+  );
+
+  // 이름은 시안처럼 자간을 벌린다. letterSpacing은 마지막 글자 뒤에도 간격을
+  // 넣으므로 그만큼 빼야 오른쪽 끝이 맞는다. 미지원 브라우저에서는 자간만
+  // 빠지고 나머지 배치는 그대로 유지된다.
+  const spaced = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+  const previousSpacing = spaced.letterSpacing;
+  const tracking = mx(30);
+  spaced.letterSpacing = `${tracking}px`;
+  ctx.font = font(113, 700);
+  ctx.fillStyle = "#000000";
+  ctx.textAlign = "left";
+  const name = clean(data.name);
+  const nameWidth = ctx.measureText(name).width - (name ? tracking : 0);
+  ctx.fillText(name, right - nameWidth, my(425.7 + blockShift));
+  spaced.letterSpacing = previousSpacing ?? "0px";
+
+  ctx.strokeStyle = "#6d6e70";
+  ctx.lineWidth = mx(4);
+  ctx.beginPath();
+  ctx.moveTo(mx(107), my(495.5));
+  ctx.lineTo(mx(1503), my(495.5));
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = accent;
+  ctx.font = font(27);
+  ctx.fillText(
+    [clean(data.company), clean(data.address)].filter(Boolean).join(" "),
+    mx(109),
+    my(634),
+  );
+
+  drawLogoContact(ctx, "T", data.phone, mx(109), my(707), accent);
+  drawLogoContact(ctx, "M", data.mobile, mx(109), my(764), accent);
+  drawLogoContact(ctx, "F", data.fax, mx(601), my(707), accent);
+  drawLogoContact(ctx, "M", data.email, mx(601), my(764), accent);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#6d6e70";
+  ctx.font = font(26);
+  ctx.fillText("신차장기렌터카", mx(1503), my(767.8));
 }
 
 const templates: Template[] = [
@@ -295,6 +398,30 @@ const templates: Template[] = [
       ctx.fillText(`E  ${clean(data.email)}`, 72, 825);
     },
   },
+  {
+    id: "010",
+    name: "NH농협캐피탈",
+    description: "제휴형 · 블루",
+    color: "#125cab",
+    defaultPhone: "1600-8723",
+    logo: { src: "/templates/010-nh.png", sx: 107, sy: 97, sw: 951, sh: 121 },
+    draw: (ctx, data, color) => drawLogoCard(ctx, data, color, 0),
+  },
+  {
+    id: "011",
+    name: "메리츠캐피탈",
+    description: "제휴형 · 레드",
+    color: "#ee3a23",
+    defaultPhone: "1600-8723",
+    logo: {
+      src: "/templates/011-meritz.png",
+      sx: 108,
+      sy: 85,
+      sw: 529,
+      sh: 271,
+    },
+    draw: (ctx, data, color) => drawLogoCard(ctx, data, color, -121),
+  },
 ];
 
 async function paintCard(
@@ -306,11 +433,24 @@ async function paintCard(
   if (!ctx) return;
 
   await document.fonts.ready;
-  const image = new window.Image();
-  image.src = `/templates/${template.id}.png`;
-  await image.decode();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(image, 0, 0, 1600, 900);
+
+  if (template.logo) {
+    // 흰 바탕에 시안의 로고 영역만 잘라 얹는다.
+    const { src, sx, sy, sw, sh } = template.logo;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 1600, 900);
+    const logo = new window.Image();
+    logo.src = src;
+    await logo.decode();
+    ctx.drawImage(logo, sx, sy, sw, sh, mx(sx), my(sy), mx(sw), mx(sh));
+  } else {
+    const image = new window.Image();
+    image.src = `/templates/${template.id}.png`;
+    await image.decode();
+    ctx.drawImage(image, 0, 0, 1600, 900);
+  }
+
   template.draw(ctx, data, template.color);
 }
 
