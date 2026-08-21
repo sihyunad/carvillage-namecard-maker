@@ -424,34 +424,96 @@ const templates: Template[] = [
   },
 ];
 
+// 배경/로고 원본은 템플릿마다 한 장뿐이라 한 번만 디코드해 재사용한다.
+// 이게 없으면 한 글자 입력할 때마다 열한 장을 새로 디코드한다.
+const imageCache = new Map<string, Promise<HTMLImageElement>>();
+
+function loadImage(src: string) {
+  let pending = imageCache.get(src);
+  if (!pending) {
+    // decode()가 아니라 load 이벤트를 기다린다. decode()가 반환하는 약속은
+    // 문서가 백그라운드에 있는 동안 해소되지 않아, 숨은 탭에서 열어두면 명함이
+    // 영영 빈 채로 남는다. drawImage는 로드만 끝났으면 알아서 그린다.
+    pending = new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new window.Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error(`이미지를 불러오지 못했다: ${src}`));
+      image.src = src;
+    });
+    // 실패한 약속을 캐시에 남기면 한 번의 통신 오류가 영구 고장이 된다.
+    // 요청이 중단되면 decode()가 거부되므로 캐시에서 지워 다음에 다시 받게 한다.
+    pending.catch(() => {
+      if (imageCache.get(src) === pending) imageCache.delete(src);
+    });
+    imageCache.set(src, pending);
+  }
+  return pending;
+}
+
+// 첫 요청이 끊기는 일은 드물지만 있다(개발 서버 리로드, 일시적 통신 오류).
+// 그때 명함이 빈 채로 남지 않도록 한 번 더 받아본다.
+async function loadImageTwice(src: string) {
+  try {
+    return await loadImage(src);
+  } catch {
+    return loadImage(src);
+  }
+}
+
+// document.fonts.ready 는 "이미 요청된" 폰트만 기다린다. 그런데 캔버스는 DOM과
+// 달리 글자를 그려도 폰트 로딩을 유발하지 않는다. Noto Sans KR은 유니코드 구간별
+// subset으로 쪼개져 있어서, 화면 어디에도 없는 한글이 이름에 들어오면 그 subset은
+// 로드된 적이 없고 그 글자만 대체 글꼴로 그려진다. 그릴 문자열을 넘겨 필요한
+// subset을 먼저 받아둔다.
+async function ensureFonts(data: CardData) {
+  const text = Object.values(data).join("") + "신차장기렌터카TMFE";
+  await Promise.all(
+    [400, 500, 600, 700].map((weight) =>
+      document.fonts
+        .load(`${weight} 100px "Noto Sans KR"`, text)
+        // 폰트를 못 받아도 대체 글꼴로 그리는 편이 아무것도 안 그리는 것보다 낫다.
+        .catch(() => undefined),
+    ),
+  );
+}
+
+// scale은 캔버스가 1600x900의 몇 배인지다. 썸네일은 작게 그려 입력 반응을 살린다.
 async function paintCard(
   canvas: HTMLCanvasElement,
   data: CardData,
   template: Template,
+  scale = 1,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  await document.fonts.ready;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  await ensureFonts(data);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.clearRect(0, 0, 1600, 900);
 
   if (template.logo) {
     // 흰 바탕에 시안의 로고 영역만 잘라 얹는다.
     const { src, sx, sy, sw, sh } = template.logo;
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, 1600, 900);
-    const logo = new window.Image();
-    logo.src = src;
-    await logo.decode();
+    const logo = await loadImageTwice(src);
     ctx.drawImage(logo, sx, sy, sw, sh, mx(sx), my(sy), mx(sw), mx(sh));
   } else {
-    const image = new window.Image();
-    image.src = `/templates/${template.id}.png`;
-    await image.decode();
+    const image = await loadImageTwice(`/templates/${template.id}.png`);
     ctx.drawImage(image, 0, 0, 1600, 900);
   }
 
   template.draw(ctx, data, template.color);
+}
+
+// 값이 잠잠해질 때까지 기다렸다가 반영한다.
+function useDebounced<T>(value: T, delay: number) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(value), delay);
+    return () => window.clearTimeout(timer);
+  }, [value, delay]);
+  return settled;
 }
 
 function CardCanvas({
@@ -506,6 +568,11 @@ function CardCanvas({
   );
 }
 
+// 썸네일은 화면에서 300px 남짓으로 보이므로 절반 해상도면 충분하다.
+// 전체 해상도로 그리면 한 글자 입력할 때마다 1600x900 캔버스 열한 장을
+// 다시 칠하게 된다.
+const THUMB_SCALE = 0.5;
+
 function TemplateThumbnail({
   data,
   template,
@@ -514,22 +581,25 @@ function TemplateThumbnail({
   template: Template;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // 입력 중에는 목록 전체를 매 타건마다 다시 그릴 이유가 없다.
+  const deferred = useDebounced(data, 200);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     void paintCard(
       canvas,
-      { ...data, phone: template.defaultPhone },
+      { ...deferred, phone: template.defaultPhone },
       template,
+      THUMB_SCALE,
     );
-  }, [data, template]);
+  }, [deferred, template]);
 
   return (
     <canvas
       ref={canvasRef}
-      width={1600}
-      height={900}
+      width={1600 * THUMB_SCALE}
+      height={900 * THUMB_SCALE}
       aria-label={`${template.name} 디자인 미리보기`}
     />
   );
