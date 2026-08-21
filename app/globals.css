@@ -1,4 +1,6 @@
-@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap");
+/* Noto Sans KR은 자체 호스팅한다. Google Fonts에서 받아오면 그 요청이 막히거나
+   느릴 때 캔버스가 조용히 맑은 고딕으로 대체돼 저장되는 PNG의 글꼴이 달라진다. */
+@import "./fonts.css";
 @import "tailwindcss";
 
 :root {
