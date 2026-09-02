@@ -254,7 +254,14 @@ const templates: Template[] = [
     description: "기본형 · 블루",
     color: "#2d65e8",
     defaultPhone: "1600-8723",
-    draw: (ctx, data, color) => drawBase(ctx, data, color),
+    draw: (ctx, data, color) => {
+      drawBase(ctx, data, color);
+      // 002.png has a stray 3x3 blue speck baked in under the "카" of the logo
+      // (around x=1136..1138, y=178..180). Everything around it is white, so
+      // just paint it out.
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(1133, 176, 8, 7);
+    },
   },
   {
     id: "003",
