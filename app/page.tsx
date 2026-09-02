@@ -110,7 +110,10 @@ function drawBase(
   ctx.fillStyle = "#fff";
   // Keep the lower edge of the partner logo visible in the upper-right corner.
   // The original name only occupies the left side of this narrow transition band.
-  ctx.fillRect(122, 312, 650, 32);
+  // Cover from x=0 and start at 306, not 312: template 002 has a blue tab running
+  // down to y=311 that reaches x=156, so it used to poke out past the accent block
+  // below it and leave a lighter 4px stripe along the block's top edge.
+  ctx.fillRect(0, 306, 772, 38);
   ctx.fillRect(0, 344, 1600, 433);
   if (options?.accentBlock !== false) {
     ctx.fillStyle = accent;
